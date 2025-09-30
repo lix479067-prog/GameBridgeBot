@@ -44,16 +44,30 @@ export const getLaunchUrlTool = createTool({
 
       if (!user.isGgxInitialized) {
         logger?.info(
-          "🎁 [GetLaunchUrl] 首次进入游戏，在GoldenGateX初始化用户",
+          "🎁 [GetLaunchUrl] 首次进入游戏，在GoldenGateX初始化用户并充值500积分",
           {
             userCode,
+            currentBalance: user.balance,
           }
         );
+
+        await ggxClient.createUser(userCode, logger);
+        logger?.info("👤 [GetLaunchUrl] GoldenGateX用户创建成功");
+
+        const depositedBalance = await ggxClient.deposit(
+          userCode,
+          user.balance,
+          logger
+        );
+        logger?.info("💰 [GetLaunchUrl] 积分已转入游戏账户", {
+          amount: user.balance,
+          ggxBalance: depositedBalance,
+        });
 
         await markUserGgxInitialized(telegramId, userCode);
         isFirstTime = true;
 
-        logger?.info("✅ [GetLaunchUrl] 用户已在GoldenGateX初始化");
+        logger?.info("✅ [GetLaunchUrl] 用户已在GoldenGateX初始化，数据库余额已清零");
       }
 
       const launchUrl = await ggxClient.getLaunchUrl(

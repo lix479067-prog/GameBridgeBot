@@ -1,6 +1,7 @@
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { getOrCreateUser } from "../../shared/db";
+import { ggxClient } from "./ggxApiClient";
 
 export const getUserBalanceTool = createTool({
   id: "get-user-balance",
@@ -22,15 +23,30 @@ export const getUserBalanceTool = createTool({
     try {
       const user = await getOrCreateUser(telegramId, telegramUsername);
 
-      logger?.info("✅ [GetUserBalance] 余额查询成功", {
-        balance: user.balance,
-        isGgxInitialized: user.isGgxInitialized,
-      });
+      let balance = user.balance;
+
+      if (user.isGgxInitialized && user.ggxUserCode) {
+        logger?.info("💵 [GetUserBalance] 用户已初始化，查询GoldenGateX余额", {
+          userCode: user.ggxUserCode,
+        });
+
+        balance = await ggxClient.getBalance(user.ggxUserCode, logger);
+
+        logger?.info("✅ [GetUserBalance] GoldenGateX余额查询成功", {
+          balance,
+        });
+      } else {
+        logger?.info("💰 [GetUserBalance] 用户未初始化，返回数据库余额", {
+          balance,
+        });
+      }
 
       return {
-        balance: user.balance,
+        balance,
         isGgxInitialized: user.isGgxInitialized,
-        message: `您当前的试玩余额是 ${user.balance} 积分${!user.isGgxInitialized ? "。进入任意游戏后即可开始使用！" : "。"}`,
+        message: user.isGgxInitialized
+          ? `您当前的游戏余额是 ${balance} 积分`
+          : `您当前有 ${balance} 试玩积分。进入任意游戏后即可开始使用！`,
       };
     } catch (error) {
       logger?.error("❌ [GetUserBalance] 余额查询失败", { error });

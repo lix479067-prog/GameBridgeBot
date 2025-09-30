@@ -202,6 +202,106 @@ export class GGXApiClient {
 
     return data.message || "";
   }
+
+  async createUser(userCode: string, logger?: IMastraLogger): Promise<void> {
+    const token = await this.ensureValidToken(logger);
+
+    logger?.info("👤 [GGX] Creating user", { userCode });
+
+    const response = await fetch(`${this.baseUrl}/api/v2/user/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userCode }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      logger?.error("❌ [GGX] Failed to create user", {
+        status: response.status,
+        error: errorText,
+      });
+      throw new Error(
+        `Failed to create user: ${response.status} ${errorText}`
+      );
+    }
+
+    logger?.info("✅ [GGX] User created successfully");
+  }
+
+  async deposit(
+    userCode: string,
+    amount: number,
+    logger?: IMastraLogger
+  ): Promise<number> {
+    const token = await this.ensureValidToken(logger);
+
+    logger?.info("💰 [GGX] Depositing", { userCode, amount });
+
+    const response = await fetch(`${this.baseUrl}/api/v2/user/deposit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        userCode,
+        balance: amount,
+        orderNo: `deposit_${Date.now()}`,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      logger?.error("❌ [GGX] Failed to deposit", {
+        status: response.status,
+        error: errorText,
+      });
+      throw new Error(`Failed to deposit: ${response.status} ${errorText}`);
+    }
+
+    const data = await response.json();
+    logger?.info("✅ [GGX] Deposit successful", {
+      newBalance: data.message,
+    });
+
+    return data.message || 0;
+  }
+
+  async getBalance(userCode: string, logger?: IMastraLogger): Promise<number> {
+    const token = await this.ensureValidToken(logger);
+
+    logger?.info("💵 [GGX] Fetching balance", { userCode });
+
+    const response = await fetch(`${this.baseUrl}/api/v2/user/balance`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userCode }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      logger?.error("❌ [GGX] Failed to fetch balance", {
+        status: response.status,
+        error: errorText,
+      });
+      throw new Error(
+        `Failed to fetch balance: ${response.status} ${errorText}`
+      );
+    }
+
+    const data = await response.json();
+    logger?.info("✅ [GGX] Balance fetched successfully", {
+      balance: data.message,
+    });
+
+    return data.message || 0;
+  }
 }
 
 export const ggxClient = new GGXApiClient();

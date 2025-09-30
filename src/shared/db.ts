@@ -60,6 +60,7 @@ export async function markUserGgxInitialized(
     .set({
       isGgxInitialized: true,
       ggxUserCode,
+      balance: 0,
       updatedAt: new Date(),
     })
     .where(eq(schema.users.telegramId, telegramId))
