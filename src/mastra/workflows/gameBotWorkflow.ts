@@ -2,7 +2,7 @@ import { createWorkflow, createStep } from "../inngest";
 import { z } from "zod";
 import { gameBotAgent } from "../agents/gameBot";
 
-const step1 = createStep({
+const useAgentStep = createStep({
   id: "use-agent",
   description: "调用游戏机器人Agent处理用户消息",
   inputSchema: z.object({
@@ -33,7 +33,7 @@ const step1 = createStep({
   },
 });
 
-const step2 = createStep({
+const sendReplyStep = createStep({
   id: "send-reply",
   description: "发送回复到Telegram",
   inputSchema: z.object({
@@ -80,7 +80,7 @@ const step2 = createStep({
 
 export const gameBotWorkflow = createWorkflow({
   id: "game-bot-workflow",
-  description: "PG游戏试玩机器人工作流",
+  description: "游戏试玩机器人工作流",
   inputSchema: z.object({
     message: z.string(),
     threadId: z.string(),
@@ -90,6 +90,6 @@ export const gameBotWorkflow = createWorkflow({
     sent: z.boolean(),
   }),
 })
-  .then(step1)
-  .then(step2)
+  .then(useAgentStep)
+  .then(sendReplyStep)
   .commit();
