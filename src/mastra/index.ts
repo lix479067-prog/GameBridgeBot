@@ -132,10 +132,28 @@ export const mastra = new Mastra({
           const logger = mastra.getLogger();
           logger?.info("📝 [Telegram Trigger] 收到消息", { triggerInfo });
 
-          const telegramId = triggerInfo.payload?.message?.from?.id?.toString() || "";
-          const telegramUsername = triggerInfo.payload?.message?.from?.username || "";
-          const chatId = triggerInfo.payload?.message?.chat?.id?.toString() || "";
-          const userText = triggerInfo.payload?.message?.text || "";
+          const isCallbackQuery = !!triggerInfo.payload?.callback_query;
+          
+          const telegramId = isCallbackQuery
+            ? triggerInfo.payload?.callback_query?.from?.id?.toString() || ""
+            : triggerInfo.payload?.message?.from?.id?.toString() || "";
+            
+          const telegramUsername = isCallbackQuery
+            ? triggerInfo.payload?.callback_query?.from?.username || ""
+            : triggerInfo.payload?.message?.from?.username || "";
+            
+          const chatId = isCallbackQuery
+            ? triggerInfo.payload?.callback_query?.message?.chat?.id?.toString() || ""
+            : triggerInfo.payload?.message?.chat?.id?.toString() || "";
+            
+          const userText = isCallbackQuery
+            ? ""
+            : triggerInfo.payload?.message?.text || "";
+            
+          const callbackData = isCallbackQuery
+            ? triggerInfo.payload?.callback_query?.data || ""
+            : undefined;
+            
           const threadId = `telegram/${telegramId}`;
 
           if (!telegramId || !chatId) {
@@ -143,7 +161,11 @@ export const mastra = new Mastra({
             return;
           }
 
-          const promptWithContext = `用户Telegram ID: ${telegramId}${telegramUsername ? `，用户名: @${telegramUsername}` : ""}
+          const promptWithContext = isCallbackQuery
+            ? `用户Telegram ID: ${telegramId}${telegramUsername ? `，用户名: @${telegramUsername}` : ""}
+
+回调按钮: ${callbackData}`
+            : `用户Telegram ID: ${telegramId}${telegramUsername ? `，用户名: @${telegramUsername}` : ""}
 
 用户消息: ${userText}`;
 

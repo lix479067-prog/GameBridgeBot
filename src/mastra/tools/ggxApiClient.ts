@@ -1,9 +1,5 @@
 import type { IMastraLogger } from "@mastra/core/logger";
-
-interface GGXTokenResponse {
-  token: string;
-  expiration: number;
-}
+import { getOrRefreshToken } from "./tokenManager";
 
 interface GGXGame {
   provider: string;
@@ -24,65 +20,20 @@ interface GGXVendor {
 }
 
 export class GGXApiClient {
-  private token: string | null = null;
-  private tokenExpiration: number = 0;
   private readonly baseUrl: string;
-  private readonly clientId: string;
-  private readonly clientSecret: string;
 
   constructor() {
     this.baseUrl = process.env.GAME_PROXY_URL || "";
-    this.clientId = process.env.GOLDENGATEX_CLIENT_ID || "";
-    this.clientSecret = process.env.GOLDENGATEX_CLIENT_SECRET || "";
 
-    if (!this.baseUrl || !this.clientId || !this.clientSecret) {
+    if (!this.baseUrl) {
       throw new Error(
-        "Missing required GoldenGateX configuration. Please set GAME_PROXY_URL, GOLDENGATEX_CLIENT_ID, and GOLDENGATEX_CLIENT_SECRET environment variables."
+        "Missing required GoldenGateX configuration. Please set GAME_PROXY_URL environment variable."
       );
     }
   }
 
   private async ensureValidToken(logger?: IMastraLogger): Promise<string> {
-    const now = Math.floor(Date.now() / 1000);
-
-    if (this.token && this.tokenExpiration > now + 60) {
-      return this.token;
-    }
-
-    logger?.info("🔑 [GGX] Refreshing token...");
-
-    const response = await fetch(`${this.baseUrl}/api/v2/auth/createtoken`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "*/*",
-      },
-      body: JSON.stringify({
-        clientId: this.clientId,
-        clientSecret: this.clientSecret,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      logger?.error("❌ [GGX] Token creation failed", {
-        status: response.status,
-        error: errorText,
-      });
-      throw new Error(
-        `Failed to create GGX token: ${response.status} ${errorText}`
-      );
-    }
-
-    const data: GGXTokenResponse = await response.json();
-    this.token = data.token;
-    this.tokenExpiration = data.expiration;
-
-    logger?.info("✅ [GGX] Token refreshed successfully", {
-      expiresAt: new Date(data.expiration * 1000).toISOString(),
-    });
-
-    return this.token;
+    return await getOrRefreshToken(logger);
   }
 
   async getVendors(logger?: IMastraLogger): Promise<GGXVendor[]> {

@@ -1,0 +1,139 @@
+import type { IMastraLogger } from "@mastra/core/logger";
+import { ggxClient } from "./ggxApiClient";
+
+export interface KeyboardButton {
+  text: string;
+  callback_data?: string;
+  url?: string;
+}
+
+export async function getMainMenuKeyboard(): Promise<KeyboardButton[][]> {
+  return [
+    [{ text: "🎰 老虎机游戏", callback_data: "game_type_2" }],
+    [{ text: "👤 真人娱乐", callback_data: "game_type_1" }],
+    [{ text: "🎮 迷你游戏", callback_data: "game_type_3" }],
+    [{ text: "💰 查看余额", callback_data: "check_balance" }],
+    [{ text: "📜 游戏历史", callback_data: "game_history" }],
+    [{ text: "🤖 切换AI对话模式", callback_data: "switch_to_ai" }],
+  ];
+}
+
+export async function getGameTypeKeyboard(
+  gameType: number,
+  logger?: IMastraLogger
+): Promise<{ keyboard: KeyboardButton[][]; message: string }> {
+  logger?.info("🎮 [KeyboardHandler] Getting game type keyboard", { gameType });
+
+  try {
+    const vendors = await ggxClient.getVendors(logger);
+    const filteredVendors = vendors.filter(
+      (v) => Number(v.type) === gameType
+    );
+
+    if (filteredVendors.length === 0) {
+      logger?.warn("⚠️ [KeyboardHandler] No vendors found for type", {
+        gameType,
+      });
+      return {
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+        message: "暂无该类型游戏",
+      };
+    }
+
+    const gameTypeName =
+      gameType === 1
+        ? "真人娱乐"
+        : gameType === 2
+        ? "老虎机"
+        : "迷你游戏";
+
+    const firstVendor = filteredVendors[0];
+    const gameList = await ggxClient.getGameList(
+      firstVendor.vendorCode,
+      "zh-cn",
+      logger
+    );
+
+    if (gameList.length === 0) {
+      logger?.warn("⚠️ [KeyboardHandler] No games found");
+      return {
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+        message: "该供应商暂无游戏",
+      };
+    }
+
+    const lobbyUrl = gameList[0]?.slug || "";
+
+    logger?.info("✅ [KeyboardHandler] Game list fetched", {
+      gameCount: gameList.length,
+      lobbyUrl,
+    });
+
+    const keyboard: KeyboardButton[][] = [
+      [{ text: `🎮 开始${gameTypeName}游戏`, url: lobbyUrl }],
+      [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
+    ];
+
+    const message = `🎰 ${gameTypeName}游戏已准备好！\n共有 ${gameList.length} 款游戏可供体验`;
+
+    return { keyboard, message };
+  } catch (error) {
+    logger?.error("❌ [KeyboardHandler] Error getting game type keyboard", {
+      error,
+    });
+    return {
+      keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+      message: "获取游戏列表失败，请稍后再试",
+    };
+  }
+}
+
+export async function handleKeyboardCallback(
+  callbackData: string,
+  logger?: IMastraLogger
+): Promise<{
+  message: string;
+  keyboard?: KeyboardButton[][];
+  shouldSwitchToAI?: boolean;
+}> {
+  logger?.info("🎯 [KeyboardHandler] Handling callback", { callbackData });
+
+  if (callbackData === "main_menu") {
+    const keyboard = await getMainMenuKeyboard();
+    return {
+      message: "🎮 主菜单\n\n请选择您想要的操作：",
+      keyboard,
+    };
+  }
+
+  if (callbackData.startsWith("game_type_")) {
+    const gameType = parseInt(callbackData.replace("game_type_", ""));
+    const result = await getGameTypeKeyboard(gameType, logger);
+    return {
+      message: result.message,
+      keyboard: result.keyboard,
+    };
+  }
+
+  if (callbackData === "switch_to_ai") {
+    return {
+      message:
+        '🤖 已切换到AI对话模式\n\n现在您可以用自然语言和我交流，比如：\n- 我想玩老虎机\n- 有什么好玩的游戏\n- 查看我的余额\n\n发送"返回菜单"或"键盘模式"可以切回按键模式',
+      shouldSwitchToAI: true,
+    };
+  }
+
+  if (callbackData === "check_balance" || callbackData === "game_history") {
+    return {
+      message: `功能开发中，请使用AI模式获取${
+        callbackData === "check_balance" ? "余额" : "游戏历史"
+      }信息`,
+      keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+    };
+  }
+
+  return {
+    message: "未知操作",
+    keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+  };
+}

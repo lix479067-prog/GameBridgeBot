@@ -12,12 +12,13 @@ export const sendTelegramMessageTool = createTool({
         z.array(
           z.object({
             text: z.string().describe("按钮显示的文字"),
-            callback_data: z.string().describe("按钮回调数据"),
+            callback_data: z.string().optional().describe("按钮回调数据（用于普通按钮）"),
+            url: z.string().optional().describe("按钮跳转URL（用于URL按钮）"),
           })
         )
       )
       .optional()
-      .describe("可选的内联键盘按钮，每个内层数组代表一行按钮"),
+      .describe("可选的内联键盘按钮，每个内层数组代表一行按钮。每个按钮必须有callback_data或url其中之一"),
   }),
   outputSchema: z.object({
     success: z.boolean(),
