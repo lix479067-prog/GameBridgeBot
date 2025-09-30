@@ -11,7 +11,6 @@ import { getGameCategoryTool } from "../tools/getGameCategoryTool";
 
 const openai = createOpenAI({
   baseURL: process.env.OPENAI_BASE_URL || undefined,
-  apiKey: process.env.OPENAI_API_KEY,
 });
 
 export const gameBotAgent = new Agent({
