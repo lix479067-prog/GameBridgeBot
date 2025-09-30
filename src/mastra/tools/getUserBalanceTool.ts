@@ -1,0 +1,40 @@
+import { createTool } from "@mastra/core/tools";
+import { z } from "zod";
+import { getOrCreateUser } from "../../shared/db";
+
+export const getUserBalanceTool = createTool({
+  id: "get-user-balance",
+  description: `查询用户的当前余额。用户可以随时查看他们还有多少试玩积分。`,
+  inputSchema: z.object({
+    telegramId: z.string().describe("Telegram用户ID"),
+    telegramUsername: z.string().optional().describe("Telegram用户名（可选）"),
+  }),
+  outputSchema: z.object({
+    balance: z.number(),
+    isGgxInitialized: z.boolean(),
+    message: z.string(),
+  }),
+  execute: async ({ context: { telegramId, telegramUsername }, mastra }) => {
+    const logger = mastra?.getLogger();
+
+    logger?.info("🔧 [GetUserBalance] 查询用户余额", { telegramId });
+
+    try {
+      const user = await getOrCreateUser(telegramId, telegramUsername);
+
+      logger?.info("✅ [GetUserBalance] 余额查询成功", {
+        balance: user.balance,
+        isGgxInitialized: user.isGgxInitialized,
+      });
+
+      return {
+        balance: user.balance,
+        isGgxInitialized: user.isGgxInitialized,
+        message: `您当前的试玩余额是 ${user.balance} 积分${!user.isGgxInitialized ? "。进入任意游戏后即可开始使用！" : "。"}`,
+      };
+    } catch (error) {
+      logger?.error("❌ [GetUserBalance] 余额查询失败", { error });
+      throw error;
+    }
+  },
+});

@@ -9,6 +9,10 @@ import { z } from "zod";
 
 import { sharedPostgresStorage } from "./storage";
 import { inngest, inngestServe } from "./inngest";
+import { gameBotAgent } from "./agents/gameBot";
+import { gameBotWorkflow } from "./workflows/gameBotWorkflow";
+import { registerTelegramTrigger } from "../triggers/telegramTriggers";
+import type { TriggerInfoTelegramOnNewMessage } from "../triggers/telegramTriggers";
 
 class ProductionPinoLogger extends MastraLogger {
   protected logger: pino.Logger;
@@ -53,8 +57,8 @@ class ProductionPinoLogger extends MastraLogger {
 
 export const mastra = new Mastra({
   storage: sharedPostgresStorage,
-  agents: {},
-  workflows: {},
+  agents: { gameBotAgent },
+  workflows: { gameBotWorkflow },
   mcpServers: {
     allTools: new MCPServer({
       name: "allTools",
@@ -122,6 +126,37 @@ export const mastra = new Mastra({
         // 3. Establishing a publish-subscribe system for real-time monitoring
         //    through the workflow:${workflowId}:${runId} channel
       },
+      ...registerTelegramTrigger({
+        triggerType: "telegram/message",
+        handler: async (mastra: Mastra, triggerInfo: TriggerInfoTelegramOnNewMessage) => {
+          const logger = mastra.getLogger();
+          logger?.info("📝 [Telegram Trigger] 收到消息", { triggerInfo });
+
+          const telegramId = triggerInfo.payload?.message?.from?.id?.toString() || "";
+          const telegramUsername = triggerInfo.payload?.message?.from?.username || "";
+          const chatId = triggerInfo.payload?.message?.chat?.id?.toString() || "";
+          const userText = triggerInfo.payload?.message?.text || "";
+          const threadId = `telegram/${telegramId}`;
+
+          if (!telegramId || !chatId) {
+            logger?.error("❌ [Telegram Trigger] 缺少必要的用户信息");
+            return;
+          }
+
+          const promptWithContext = `用户Telegram ID: ${telegramId}${telegramUsername ? `，用户名: @${telegramUsername}` : ""}
+
+用户消息: ${userText}`;
+
+          const run = await mastra.getWorkflow("gameBotWorkflow").createRunAsync();
+          await run.start({
+            inputData: {
+              message: promptWithContext,
+              threadId,
+              chatId,
+            },
+          });
+        },
+      }),
     ],
   },
   logger:
