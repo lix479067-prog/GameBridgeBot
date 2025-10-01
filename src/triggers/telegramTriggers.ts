@@ -39,11 +39,19 @@ export function registerTelegramTrigger({
 
           logger?.info("📝 [Telegram] payload", payload);
 
+          const isCallbackQuery = !!payload.callback_query;
+          const userName = isCallbackQuery
+            ? payload.callback_query?.from?.username || ""
+            : payload.message?.from?.username || "";
+          const message = isCallbackQuery
+            ? payload.callback_query?.data || ""
+            : payload.message?.text || "";
+
           await handler(mastra, {
             type: triggerType,
             params: {
-              userName: payload.message.from.username,
-              message: payload.message.text,
+              userName,
+              message,
             },
             payload,
           } as TriggerInfoTelegramOnNewMessage);
