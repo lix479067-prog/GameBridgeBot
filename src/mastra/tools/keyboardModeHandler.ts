@@ -135,11 +135,7 @@ export async function handleKeyboardCallback(
   }
 
   if (callbackData === "electronic_games") {
-    // 使用Replit的HTTPS域名
-    const baseUrl = process.env.REPLIT_DEV_DOMAIN?.startsWith('https') 
-      ? process.env.REPLIT_DEV_DOMAIN
-      : `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
-    
+    const baseUrl = process.env.GAME_PROXY_URL || 'http://localhost:5000';
     const gameListUrl = `${baseUrl}/api/games/list?userId=${telegramId}`;
     
     logger?.info("🎮 [KeyboardHandler] 返回电子游戏列表URL", { gameListUrl });
