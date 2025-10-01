@@ -41,7 +41,7 @@ export class GGXApiClient {
 
     logger?.info("📋 [GGX] Fetching vendor list...");
 
-    const response = await fetch(`${this.baseUrl}/api/v2/vendors/list`, {
+    const response = await fetch(`${this.baseUrl}/vendors/list`, {
       method: "GET",
       headers: {
         "Content-Type": "application/json",
@@ -77,7 +77,7 @@ export class GGXApiClient {
 
     logger?.info("🎮 [GGX] Fetching game list", { vendorCode, language });
 
-    const response = await fetch(`${this.baseUrl}/api/v2/games/list`, {
+    const response = await fetch(`${this.baseUrl}/games/list`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -121,7 +121,7 @@ export class GGXApiClient {
       userCode,
     });
 
-    const response = await fetch(`${this.baseUrl}/api/v2/game/launch-url`, {
+    const response = await fetch(`${this.baseUrl}/game/launch-url`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -159,7 +159,7 @@ export class GGXApiClient {
 
     logger?.info("👤 [GGX] Creating user", { userCode });
 
-    const response = await fetch(`${this.baseUrl}/api/v2/user/create`, {
+    const response = await fetch(`${this.baseUrl}/user/create`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -191,7 +191,7 @@ export class GGXApiClient {
 
     logger?.info("💰 [GGX] Depositing", { userCode, amount });
 
-    const response = await fetch(`${this.baseUrl}/api/v2/user/deposit`, {
+    const response = await fetch(`${this.baseUrl}/user/deposit`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -226,7 +226,7 @@ export class GGXApiClient {
 
     logger?.info("💵 [GGX] Fetching balance", { userCode });
 
-    const response = await fetch(`${this.baseUrl}/api/v2/user/balance`, {
+    const response = await fetch(`${this.baseUrl}/user/balance`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

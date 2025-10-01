@@ -39,7 +39,7 @@ async function createNewTokenInternal(logger?: IMastraLogger): Promise<string> {
     throw new Error("GGX token limit reached (2 per hour). Please try again later.");
   }
 
-  const response = await fetch(`${PROXY_URL}/ggx/token`, {
+  const response = await fetch(`${PROXY_URL}/auth/createtoken`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -56,7 +56,9 @@ async function createNewTokenInternal(logger?: IMastraLogger): Promise<string> {
 
   const data = await response.json();
   
-  const expiresAt = new Date(Date.now() + 55 * 60 * 1000);
+  const expiresAt = data.expiration 
+    ? new Date(data.expiration * 1000)
+    : new Date(Date.now() + 55 * 60 * 1000);
   
   await db.insert(apiTokens).values({
     token: data.token,
