@@ -9,12 +9,9 @@ export interface KeyboardButton {
 
 export async function getMainMenuKeyboard(): Promise<KeyboardButton[][]> {
   return [
-    [{ text: "🎰 老虎机游戏", callback_data: "game_type_2" }],
-    [{ text: "👤 真人娱乐", callback_data: "game_type_1" }],
-    [{ text: "🎮 迷你游戏", callback_data: "game_type_3" }],
-    [{ text: "🎯 其他游戏", callback_data: "game_type_4" }],
+    [{ text: "👤 真人视讯", callback_data: "game_type_1" }],
+    [{ text: "🎮 电子游戏", callback_data: "electronic_games" }],
     [{ text: "💰 查看余额", callback_data: "check_balance" }],
-    [{ text: "📜 游戏历史", callback_data: "game_history" }],
     [{ text: "🤖 切换AI对话模式", callback_data: "switch_to_ai" }],
   ];
 }
