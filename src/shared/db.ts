@@ -1,5 +1,5 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import pg from "pg";
 import * as schema from "./schema";
 
@@ -67,6 +67,34 @@ export async function markUserGgxInitialized(
     .returning();
 
   return updated[0];
+}
+
+/**
+ * 原子性地尝试初始化GGX账户（防止竞态条件）
+ * 只更新isGgxInitialized=false的记录
+ * @returns true if successfully initialized (this call won the race), false if already initialized
+ */
+export async function tryInitializeGgxAccount(
+  telegramId: string,
+  ggxUserCode: string
+): Promise<boolean> {
+  const updated = await db
+    .update(schema.users)
+    .set({
+      isGgxInitialized: true,
+      ggxUserCode,
+      balance: 0,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.users.telegramId, telegramId),
+        eq(schema.users.isGgxInitialized, false)
+      )
+    )
+    .returning();
+
+  return updated.length > 0;
 }
 
 export async function addGameHistory(

@@ -19,8 +19,18 @@ interface GGXVendor {
   name: string;
 }
 
+interface CacheEntry<T> {
+  data: T;
+  expiresAt: number;
+}
+
 export class GGXApiClient {
   private readonly baseUrl: string;
+  private vendorsCache: CacheEntry<GGXVendor[]> | null = null;
+  private gamesCache: Map<string, CacheEntry<GGXGame[]>> = new Map();
+  
+  private readonly VENDORS_CACHE_TTL = 10 * 60 * 1000; // 10分钟
+  private readonly GAMES_CACHE_TTL = 7 * 60 * 1000; // 7分钟
 
   constructor() {
     this.baseUrl = process.env.GAME_PROXY_URL || "";
@@ -37,9 +47,17 @@ export class GGXApiClient {
   }
 
   async getVendors(logger?: IMastraLogger): Promise<GGXVendor[]> {
+    const now = Date.now();
+    
+    // 检查缓存是否有效
+    if (this.vendorsCache && this.vendorsCache.expiresAt > now) {
+      logger?.debug("📋 [GGX] Using cached vendors");
+      return this.vendorsCache.data;
+    }
+
     const token = await this.ensureValidToken(logger);
 
-    logger?.info("📋 [GGX] Fetching vendor list...");
+    logger?.info("📋 [GGX] Fetching vendor list from API");
 
     const response = await fetch(`${this.baseUrl}/vendors/list`, {
       method: "GET",
@@ -61,11 +79,19 @@ export class GGXApiClient {
     }
 
     const data = await response.json();
-    logger?.info("✅ [GGX] Vendors fetched successfully", {
-      count: data.message?.length || 0,
+    const vendors = data.message || [];
+    
+    // 缓存结果
+    this.vendorsCache = {
+      data: vendors,
+      expiresAt: now + this.VENDORS_CACHE_TTL,
+    };
+    
+    logger?.info("✅ [GGX] Vendors fetched and cached", {
+      count: vendors.length,
     });
 
-    return data.message || [];
+    return vendors;
   }
 
   async getGameList(
@@ -73,9 +99,19 @@ export class GGXApiClient {
     language: string = "en",
     logger?: IMastraLogger
   ): Promise<GGXGame[]> {
+    const now = Date.now();
+    const cacheKey = `${vendorCode}-${language}`;
+    
+    // 检查缓存是否有效
+    const cached = this.gamesCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      logger?.debug("🎮 [GGX] Using cached game list", { vendorCode });
+      return cached.data;
+    }
+
     const token = await this.ensureValidToken(logger);
 
-    logger?.info("🎮 [GGX] Fetching game list", { vendorCode, language });
+    logger?.info("🎮 [GGX] Fetching game list from API", { vendorCode });
 
     const response = await fetch(`${this.baseUrl}/games/list`, {
       method: "POST",
@@ -99,11 +135,20 @@ export class GGXApiClient {
     }
 
     const data = await response.json();
-    logger?.info("✅ [GGX] Games fetched successfully", {
-      count: data.message?.length || 0,
+    const games = data.message || [];
+    
+    // 缓存结果
+    this.gamesCache.set(cacheKey, {
+      data: games,
+      expiresAt: now + this.GAMES_CACHE_TTL,
+    });
+    
+    logger?.info("✅ [GGX] Games fetched and cached", {
+      vendorCode,
+      count: games.length,
     });
 
-    return data.message || [];
+    return games;
   }
 
   async getLaunchUrl(
@@ -149,10 +194,7 @@ export class GGXApiClient {
     }
 
     const data = await response.json();
-    logger?.info("✅ [GGX] Launch URL generated successfully", { 
-      responseData: data,
-      url: data.message 
-    });
+    logger?.info("✅ [GGX] Launch URL generated");
 
     return data.message || "";
   }

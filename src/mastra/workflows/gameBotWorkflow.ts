@@ -32,11 +32,7 @@ const processMessageStep = createStep({
     const logger = mastra?.getLogger();
     const { message, threadId, chatId, telegramId, rawMessage } = inputData;
 
-    logger?.info("📨 [ProcessMessage] Received message", {
-      messageLength: message.length,
-      threadId,
-      rawMessage,
-    });
+    logger?.info("📨 [ProcessMessage] Processing", { threadId });
 
     // 初始化用户并检查超时
     await getOrCreateUser(telegramId);
@@ -112,11 +108,11 @@ const processMessageStep = createStep({
       {
         resourceId: "bot",
         threadId,
-        maxSteps: 5,
+        maxSteps: 3,
       }
     );
 
-    logger?.info("✅ [ProcessMessage] Agent response received", {
+    logger?.debug("✅ [ProcessMessage] Agent response received", {
       textLength: text?.length || 0,
     });
 
@@ -125,8 +121,7 @@ const processMessageStep = createStep({
       const jsonMatch = text.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
-        logger?.info("📦 [ProcessMessage] Parsed JSON response", {
-          hasText: !!parsed.text,
+        logger?.debug("📦 [ProcessMessage] Parsed JSON", {
           hasKeyboard: !!parsed.keyboard,
         });
         return {
@@ -156,8 +151,8 @@ const sendReplyStep = createStep({
       z.array(
         z.object({
           text: z.string(),
-          callback_data: z.string().nullable().default(null),
-          url: z.string().nullable().default(null),
+          callback_data: z.string().optional(),
+          url: z.string().optional(),
         })
       )
     ).optional().describe("Telegram inline keyboard（可选）"),
@@ -170,11 +165,7 @@ const sendReplyStep = createStep({
     const logger = mastra?.getLogger();
     const { response, keyboard, chatId } = inputData;
 
-    logger?.info("📨 [SendReply] Sending message", {
-      chatId,
-      responseLength: response.length,
-      hasKeyboard: !!keyboard,
-    });
+    logger?.debug("📨 [SendReply] Sending", { chatId });
 
     const botToken = process.env.TELEGRAM_BOT_TOKEN;
 
@@ -192,9 +183,6 @@ const sendReplyStep = createStep({
       payload.reply_markup = {
         inline_keyboard: keyboard,
       };
-      logger?.info("📨 [SendReply] Including keyboard", {
-        buttons: keyboard.length,
-      });
     }
 
     try {
@@ -214,7 +202,7 @@ const sendReplyStep = createStep({
         throw new Error(`Telegram API error: ${result.description || 'Unknown error'}`);
       }
 
-      logger?.info("✅ [SendReply] Message sent successfully");
+      logger?.debug("✅ [SendReply] Sent");
       return { sent: true };
     } catch (error) {
       logger?.error("❌ [SendReply] Failed to send message", { error });

@@ -1,5 +1,6 @@
 import type { IMastraLogger } from "@mastra/core/logger";
 import { ggxClient } from "./ggxApiClient";
+import { getOrCreateUser, tryInitializeGgxAccount } from "../../shared/db";
 
 export interface KeyboardButton {
   text: string;
@@ -66,10 +67,9 @@ export async function getGameTypeKeyboard(
     const lobbyGame = gameList.find(game => game.gameCode === "lobby");
     const gameToLaunch = lobbyGame || gameList[0]; // 如果没有lobby就用第一个游戏
     
-    logger?.info("✅ [KeyboardHandler] Game list fetched", {
-      gameCount: gameList.length,
+    logger?.debug("✅ [KeyboardHandler] Game list loaded", {
+      count: gameList.length,
       hasLobby: !!lobbyGame,
-      selectedGame: gameToLaunch?.gameCode,
     });
 
     if (!gameToLaunch) {
@@ -197,14 +197,41 @@ export async function handleKeyboardCallback(
       logger?.info("🚀 [KeyboardHandler] Launching game", { vendorCode, gameSlug });
 
       const userCode = `telegram_${telegramId}`;
+      
+      // 获取或创建数据库用户记录
+      const dbUser = await getOrCreateUser(telegramId);
 
-      // 1. 尝试创建用户（如果已存在会返回现有用户）
-      await ggxClient.createUser(userCode, logger);
+      // 只在第一次充值（终生500积分）- 使用原子性操作避免竞态条件
+      if (!dbUser.isGgxInitialized) {
+        logger?.info("💰 [KeyboardHandler] Initializing GGX account");
+        
+        try {
+          // 1. 创建GGX用户（幂等：如果已存在则忽略）
+          await ggxClient.createUser(userCode, logger);
+        } catch (error: any) {
+          // 如果用户已存在，继续（可能是DB重置但GGX端存在）
+          if (!error?.message?.includes("already exists")) {
+            throw error;
+          }
+          logger?.debug("🔄 [KeyboardHandler] GGX user already exists, continuing");
+        }
 
-      // 2. 充值500积分（如果已充值，API会处理）
-      await ggxClient.deposit(userCode, 500, logger);
+        // 2. 原子性地标记初始化（防止双重充值）
+        const wasInitialized = await tryInitializeGgxAccount(telegramId, userCode);
+        
+        if (wasInitialized) {
+          // 只有当我们"赢得竞争"时才充值
+          await ggxClient.deposit(userCode, 500, logger);
+          logger?.info("✅ [KeyboardHandler] GGX account initialized with 500 credits");
+        } else {
+          // 另一个并发请求已经初始化了
+          logger?.debug("🔄 [KeyboardHandler] Account already initialized by concurrent request");
+        }
+      } else {
+        logger?.debug("🔄 [KeyboardHandler] User already initialized, skipping deposit");
+      }
 
-      // 3. 获取游戏URL
+      // 获取游戏URL
       const gameUrl = await ggxClient.getLaunchUrl(
         vendorCode,
         gameSlug,
@@ -213,7 +240,7 @@ export async function handleKeyboardCallback(
         logger
       );
 
-      logger?.info("✅ [KeyboardHandler] Game URL obtained", { gameUrl });
+      logger?.info("✅ [KeyboardHandler] Game ready");
 
       return {
         message: "🎮 游戏已准备就绪！\n\n点击下方按钮开始游戏：",
