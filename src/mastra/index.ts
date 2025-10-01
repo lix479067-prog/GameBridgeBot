@@ -126,6 +126,126 @@ export const mastra = new Mastra({
         // 3. Establishing a publish-subscribe system for real-time monitoring
         //    through the workflow:${workflowId}:${runId} channel
       },
+      // 静态文件：游戏列表页面
+      {
+        path: "/games",
+        method: "GET",
+        createHandler: async () => {
+          return async (c) => {
+            const fs = await import("fs/promises");
+            const path = await import("path");
+            
+            try {
+              const htmlPath = path.join(process.cwd(), "src", "public", "games.html");
+              const html = await fs.readFile(htmlPath, "utf-8");
+              return c.html(html);
+            } catch (error) {
+              return c.text("游戏列表页面未找到", 404);
+            }
+          };
+        }
+      },
+      // API: 获取电子游戏列表（老虎机+迷你+其他）
+      {
+        path: "/api/games/electronic",
+        method: "GET",
+        createHandler: async ({ mastra }) => {
+          return async (c) => {
+            const logger = mastra.getLogger();
+            logger?.info("📋 [API] 获取电子游戏列表");
+
+            try {
+              const { ggxClient } = await import("./tools/ggxApiClient");
+              
+              const vendors = await ggxClient.getVendors(logger);
+              const electronicVendors = vendors.filter(v => 
+                v.type === 2 || v.type === 3 || v.type === 4
+              );
+              
+              const gamesPromises = electronicVendors.map(async (vendor) => {
+                try {
+                  const games = await ggxClient.getGameList(
+                    vendor.vendorCode,
+                    "zh-cn",
+                    logger
+                  );
+                  
+                  return games.map(game => ({
+                    ...game,
+                    type: vendor.type
+                  }));
+                } catch (error) {
+                  logger?.warn(`[API] 获取 ${vendor.vendorCode} 游戏列表失败`, { error });
+                  return [];
+                }
+              });
+              
+              const gamesArrays = await Promise.all(gamesPromises);
+              const allGames = gamesArrays.flat();
+              
+              logger?.info("✅ [API] 电子游戏列表获取成功", { count: allGames.length });
+              
+              return c.json({
+                success: true,
+                games: allGames
+              });
+            } catch (error) {
+              logger?.error("❌ [API] 获取电子游戏列表失败", { error });
+              return c.json({
+                success: false,
+                error: "获取游戏列表失败"
+              }, 500);
+            }
+          };
+        }
+      },
+      // API: 启动游戏
+      {
+        path: "/api/games/launch",
+        method: "POST",
+        createHandler: async ({ mastra }) => {
+          return async (c) => {
+            const logger = mastra.getLogger();
+            const body = await c.req.json();
+            const { telegramId, vendorCode, gameCode } = body;
+            
+            logger?.info("🚀 [API] 启动游戏", { telegramId, vendorCode, gameCode });
+            
+            try {
+              const { ggxClient } = await import("./tools/ggxApiClient");
+              const userCode = `telegram_${telegramId}`;
+              
+              // 创建用户（如果不存在）
+              await ggxClient.createUser(userCode, logger);
+              
+              // 充值500积分
+              await ggxClient.deposit(userCode, 500, logger);
+              
+              // 获取游戏URL
+              const gameUrl = await ggxClient.getLaunchUrl(
+                vendorCode,
+                gameCode,
+                userCode,
+                "zh-cn",
+                logger
+              );
+              
+              logger?.info("✅ [API] 游戏URL获取成功");
+              
+              return c.json({
+                success: true,
+                url: gameUrl
+              });
+            } catch (error) {
+              logger?.error("❌ [API] 启动游戏失败", { error });
+              return c.json({
+                success: false,
+                error: "启动游戏失败"
+              }, 500);
+            }
+          };
+        }
+      },
       ...registerTelegramTrigger({
         triggerType: "telegram/message",
         handler: async (mastra: Mastra, triggerInfo: TriggerInfoTelegramOnNewMessage) => {
