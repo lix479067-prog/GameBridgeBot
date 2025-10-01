@@ -62,15 +62,20 @@ export async function getGameTypeKeyboard(
       };
     }
 
-    const lobbyUrl = gameList[0]?.slug || "";
+    const firstGameSlug = gameList[0]?.slug || "";
 
     logger?.info("✅ [KeyboardHandler] Game list fetched", {
       gameCount: gameList.length,
-      lobbyUrl,
+      firstGameSlug,
     });
 
     const keyboard: KeyboardButton[][] = [
-      [{ text: `🎮 开始${gameTypeName}游戏`, url: lobbyUrl }],
+      [
+        {
+          text: `🎮 开始${gameTypeName}游戏`,
+          callback_data: `launch_game_${firstVendor.vendorCode}_${firstGameSlug}`,
+        },
+      ],
       [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
     ];
 
@@ -149,6 +154,49 @@ export async function handleKeyboardCallback(
       message: "📜 游戏历史功能开发中，敬请期待！",
       keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
     };
+  }
+
+  if (callbackData.startsWith("launch_game_")) {
+    try {
+      const parts = callbackData.replace("launch_game_", "").split("_");
+      const vendorCode = parts[0];
+      const gameSlug = parts.slice(1).join("_");
+      
+      logger?.info("🚀 [KeyboardHandler] Launching game", { vendorCode, gameSlug });
+
+      const userCode = `telegram_${telegramId}`;
+
+      // 1. 尝试创建用户（如果已存在会返回现有用户）
+      await ggxClient.createUser(userCode, logger);
+
+      // 2. 充值500积分（如果已充值，API会处理）
+      await ggxClient.deposit(userCode, 500, logger);
+
+      // 3. 获取游戏URL
+      const gameUrl = await ggxClient.getLaunchUrl(
+        vendorCode,
+        gameSlug,
+        userCode,
+        "zh-cn",
+        logger
+      );
+
+      logger?.info("✅ [KeyboardHandler] Game URL obtained", { gameUrl });
+
+      return {
+        message: "🎮 游戏已准备就绪！\n\n点击下方按钮开始游戏：",
+        keyboard: [
+          [{ text: "🎯 开始游戏", url: gameUrl }],
+          [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
+        ],
+      };
+    } catch (error) {
+      logger?.error("❌ [KeyboardHandler] Failed to launch game", { error });
+      return {
+        message: "获取游戏链接失败，请稍后再试",
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+      };
+    }
   }
 
   return {
