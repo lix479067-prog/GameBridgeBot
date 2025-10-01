@@ -149,7 +149,10 @@ export class GGXApiClient {
     }
 
     const data = await response.json();
-    logger?.info("✅ [GGX] Launch URL generated successfully");
+    logger?.info("✅ [GGX] Launch URL generated successfully", { 
+      responseData: data,
+      url: data.message 
+    });
 
     return data.message || "";
   }
