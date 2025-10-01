@@ -1,36 +1,28 @@
 import { createWorkflow, createStep } from "../inngest";
 import { z } from "zod";
 import { gameBotAgent } from "../agents/gameBot";
-
-const responseSchema = z.object({
-  text: z.string().describe("响应文本"),
-  keyboard: z.array(
-    z.array(
-      z.object({
-        text: z.string().describe("按钮文本"),
-        callback_data: z.string().nullable().default(null).describe("回调数据，如果是URL按钮则为null"),
-        url: z.string().nullable().default(null).describe("URL链接，如果是回调按钮则为null"),
-      })
-    )
-  ).optional().describe("Telegram inline keyboard（可选）"),
-});
+import { getOrCreateUser } from "../../shared/db";
+import { checkAndResetIfTimeout, getUserMode, switchUserMode } from "../tools/userModeManager";
+import { getMainMenuKeyboard, handleKeyboardCallback } from "../tools/keyboardModeHandler";
 
 const processMessageStep = createStep({
   id: "process-message",
-  description: "使用Agent处理用户消息",
+  description: "处理用户消息（支持键盘模式和AI模式）",
   inputSchema: z.object({
     message: z.string().describe("用户消息（包含上下文信息）"),
     threadId: z.string().describe("对话线程ID"),
     chatId: z.string().describe("Telegram聊天ID"),
+    telegramId: z.string().describe("用户Telegram ID"),
+    rawMessage: z.string().describe("原始消息内容"),
   }),
   outputSchema: z.object({
-    response: z.string().describe("Agent的响应文本"),
+    response: z.string().describe("响应文本"),
     keyboard: z.array(
       z.array(
         z.object({
           text: z.string(),
-          callback_data: z.string().nullable().default(null),
-          url: z.string().nullable().default(null),
+          callback_data: z.string().optional(),
+          url: z.string().optional(),
         })
       )
     ).optional().describe("Telegram inline keyboard（可选）"),
@@ -38,9 +30,79 @@ const processMessageStep = createStep({
   }),
   execute: async ({ inputData, mastra }) => {
     const logger = mastra?.getLogger();
-    const { message, threadId, chatId } = inputData;
+    const { message, threadId, chatId, telegramId, rawMessage } = inputData;
 
-    logger?.info("🤖 [ProcessMessage] Calling agent", {
+    logger?.info("📨 [ProcessMessage] Received message", {
+      messageLength: message.length,
+      threadId,
+      rawMessage,
+    });
+
+    // 初始化用户并检查超时
+    await getOrCreateUser(telegramId);
+    const { shouldReset, currentMode } = await checkAndResetIfTimeout(telegramId, logger);
+
+    // 处理 /start 命令
+    if (rawMessage === "/start" || rawMessage.startsWith("/start")) {
+      logger?.info("🚀 [ProcessMessage] Handling /start command");
+      const keyboard = await getMainMenuKeyboard();
+      return {
+        response: "🎮 欢迎来到GoldenGateX试玩机器人！\n\n您有500免费积分可以体验所有游戏类型。\n\n请选择您想要的操作：",
+        keyboard,
+        chatId,
+      };
+    }
+
+    // 处理按钮回调
+    if (message.includes("回调按钮:")) {
+      const callbackData = message.split("回调按钮:")[1]?.trim();
+      logger?.info("⌨️ [ProcessMessage] Handling keyboard callback", { callbackData });
+      
+      if (callbackData) {
+        const result = await handleKeyboardCallback(callbackData, logger);
+        
+        // 如果需要切换到AI模式，更新用户模式
+        if (result.shouldSwitchToAI) {
+          await switchUserMode(telegramId, "ai", logger);
+          logger?.info("✅ [ProcessMessage] Switched to AI mode");
+        }
+        
+        return {
+          response: result.message,
+          keyboard: result.keyboard,
+          chatId,
+        };
+      }
+    }
+
+    // 超时重置到键盘模式
+    if (shouldReset) {
+      logger?.info("⏰ [ProcessMessage] User timeout, reset to keyboard mode");
+      const keyboard = await getMainMenuKeyboard();
+      return {
+        response: "由于30分钟未活动，已自动切换回按键菜单模式。\n\n请使用下方按钮继续操作：",
+        keyboard,
+        chatId,
+      };
+    }
+
+    // 获取当前模式
+    const mode = currentMode || "keyboard";
+    logger?.info("📋 [ProcessMessage] Current mode", { mode });
+
+    // 键盘模式：返回提示
+    if (mode === "keyboard") {
+      logger?.info("⌨️ [ProcessMessage] User in keyboard mode, showing menu");
+      const keyboard = await getMainMenuKeyboard();
+      return {
+        response: "您当前在按键菜单模式，请使用下方按钮操作。\n\n如需使用AI对话，请点击「切换AI对话模式」按钮。",
+        keyboard,
+        chatId,
+      };
+    }
+
+    // AI模式：调用Agent
+    logger?.info("🤖 [ProcessMessage] User in AI mode, calling agent", {
       messageLength: message.length,
       threadId,
     });
@@ -168,6 +230,8 @@ export const gameBotWorkflow = createWorkflow({
     message: z.string(),
     threadId: z.string(),
     chatId: z.string(),
+    telegramId: z.string(),
+    rawMessage: z.string(),
   }),
   outputSchema: z.object({
     sent: z.boolean(),

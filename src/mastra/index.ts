@@ -169,12 +169,18 @@ export const mastra = new Mastra({
 
 用户消息: ${userText}`;
 
+          const rawMessage = isCallbackQuery
+            ? callbackData || ""
+            : userText;
+
           const run = await mastra.getWorkflow("gameBotWorkflow").createRunAsync();
           await run.start({
             inputData: {
               message: promptWithContext,
               threadId,
               chatId,
+              telegramId,
+              rawMessage,
             },
           });
         },
