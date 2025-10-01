@@ -4,7 +4,7 @@ import { ggxClient } from "./ggxApiClient";
 
 export const getGameListTool = createTool({
   id: "get-game-list",
-  description: `获取指定游戏提供商的游戏列表。用户可以浏览各种老虎机、真人娱乐场和迷你游戏。使用此工具向用户展示可用的游戏。`,
+  description: `获取指定游戏提供商的游戏列表（默认返回前10款热门游戏）。用户可以浏览各种老虎机、真人娱乐场和迷你游戏。使用此工具向用户展示可用的游戏。`,
   inputSchema: z.object({
     vendorCode: z
       .string()
@@ -15,6 +15,10 @@ export const getGameListTool = createTool({
       .string()
       .default("en")
       .describe("语言代码，默认为英语 (en)，也可以是中文 (zh)"),
+    limit: z
+      .number()
+      .default(10)
+      .describe("返回游戏数量限制，默认10款，最多20款"),
   }),
   outputSchema: z.object({
     games: z.array(
