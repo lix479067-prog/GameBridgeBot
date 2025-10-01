@@ -61,7 +61,7 @@ export const gameBotAgent = new Agent({
 - 如果有keyboard（从handle-keyboard-mode返回），必须包含在返回的JSON中
 
 记住：键盘模式请求（包含"回调按钮:"）优先级最高，必须立即调用handle-keyboard-mode并返回其keyboard！`,
-  model: openai.responses("gpt-5"),
+  model: openai.responses("gpt-4o"),
   tools: {
     handleKeyboardModeTool,
     getGameCategoryTool,

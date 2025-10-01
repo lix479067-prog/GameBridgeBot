@@ -7,9 +7,9 @@ const responseSchema = z.object({
   keyboard: z.array(
     z.array(
       z.object({
-        text: z.string(),
-        callback_data: z.string().optional(),
-        url: z.string().optional(),
+        text: z.string().describe("按钮文本"),
+        callback_data: z.string().nullable().default(null).describe("回调数据，如果是URL按钮则为null"),
+        url: z.string().nullable().default(null).describe("URL链接，如果是回调按钮则为null"),
       })
     )
   ).optional().describe("Telegram inline keyboard（可选）"),
@@ -29,8 +29,8 @@ const processMessageStep = createStep({
       z.array(
         z.object({
           text: z.string(),
-          callback_data: z.string().optional(),
-          url: z.string().optional(),
+          callback_data: z.string().nullable().default(null),
+          url: z.string().nullable().default(null),
         })
       )
     ).optional().describe("Telegram inline keyboard（可选）"),
@@ -85,8 +85,8 @@ const sendReplyStep = createStep({
       z.array(
         z.object({
           text: z.string(),
-          callback_data: z.string().optional(),
-          url: z.string().optional(),
+          callback_data: z.string().nullable().default(null),
+          url: z.string().nullable().default(null),
         })
       )
     ).optional().describe("Telegram inline keyboard（可选）"),
