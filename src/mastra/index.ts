@@ -126,22 +126,133 @@ export const mastra = new Mastra({
         // 3. Establishing a publish-subscribe system for real-time monitoring
         //    through the workflow:${workflowId}:${runId} channel
       },
-      // 静态文件：游戏列表页面
+      // 游戏列表网页
       {
-        path: "/games",
+        path: "/api/games/list",
         method: "GET",
         createHandler: async () => {
           return async (c) => {
-            const fs = await import("fs/promises");
-            const path = await import("path");
-            
+            const htmlContent = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电子游戏大厅 - GoldenGateX</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .header { text-align: center; color: white; margin-bottom: 30px; }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 10px; }
+        .tab { background: rgba(255, 255, 255, 0.2); border: none; color: white; padding: 10px 20px; border-radius: 20px; cursor: pointer; white-space: nowrap; transition: all 0.3s; }
+        .tab.active { background: white; color: #667eea; }
+        .games-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; max-width: 1200px; margin: 0 auto; }
+        .game-card { background: white; border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .game-card:hover { transform: translateY(-4px); box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2); }
+        .game-card img { width: 100%; height: 120px; object-fit: cover; background: #f0f0f0; }
+        .game-card .info { padding: 10px; }
+        .game-card .name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .game-card .vendor { font-size: 12px; color: #666; margin-top: 4px; }
+        .loading { text-align: center; color: white; padding: 40px; font-size: 18px; }
+        .error { text-align: center; color: white; padding: 40px; background: rgba(255, 0, 0, 0.2); border-radius: 12px; margin: 20px; }
+        .loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.8); display: none; align-items: center; justify-content: center; z-index: 1000; }
+        .loader.active { display: flex; }
+        .spinner { border: 4px solid rgba(255, 255, 255, 0.3); border-top: 4px solid white; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🎮 电子游戏大厅</h1>
+        <p>选择您喜欢的游戏，立即开始体验！</p>
+    </div>
+    <div class="tabs" id="tabs">
+        <button class="tab active" data-type="all">全部游戏</button>
+        <button class="tab" data-type="2">🎰 老虎机</button>
+        <button class="tab" data-type="3">🎮 迷你游戏</button>
+        <button class="tab" data-type="4">🎯 其他游戏</button>
+    </div>
+    <div class="games-grid" id="gamesGrid"></div>
+    <div class="loading" id="loading">加载游戏中...</div>
+    <div class="loader" id="loader"><div class="spinner"></div></div>
+    <script>
+        const API_BASE = window.location.origin;
+        const urlParams = new URLSearchParams(window.location.search);
+        const telegramId = urlParams.get('userId') || 'guest';
+        let allGames = [];
+        let currentType = 'all';
+        async function fetchGames() {
             try {
-              const htmlPath = path.join(process.cwd(), "src", "public", "games.html");
-              const html = await fs.readFile(htmlPath, "utf-8");
-              return c.html(html);
+                const response = await fetch(\`\${API_BASE}/api/games/electronic\`);
+                const data = await response.json();
+                if (data.success) {
+                    allGames = data.games;
+                    renderGames();
+                } else {
+                    showError('加载游戏失败，请稍后重试');
+                }
             } catch (error) {
-              return c.text("游戏列表页面未找到", 404);
+                showError('网络错误，请检查连接');
             }
+        }
+        function renderGames() {
+            const loading = document.getElementById('loading');
+            const grid = document.getElementById('gamesGrid');
+            loading.style.display = 'none';
+            const filtered = currentType === 'all' ? allGames : allGames.filter(g => g.type === parseInt(currentType));
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div class="error">暂无游戏</div>';
+                return;
+            }
+            grid.innerHTML = filtered.map(game => \`
+                <div class="game-card" onclick="launchGame('\${game.vendorCode}', '\${game.gameCode}', '\${game.gameName}')">
+                    <img src="\${game.thumbnail}" alt="\${game.gameName}" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22150%22 height=%22120%22%3E%3Crect fill=%22%23ddd%22 width=%22150%22 height=%22120%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23999%22%3E\${game.gameName}%3C/text%3E%3C/svg%3E'" />
+                    <div class="info">
+                        <div class="name">\${game.gameName}</div>
+                        <div class="vendor">\${game.provider}</div>
+                    </div>
+                </div>
+            \`).join('');
+        }
+        async function launchGame(vendorCode, gameCode, gameName) {
+            const loader = document.getElementById('loader');
+            loader.classList.add('active');
+            try {
+                const response = await fetch(\`\${API_BASE}/api/games/launch\`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ telegramId, vendorCode, gameCode })
+                });
+                const data = await response.json();
+                if (data.success && data.url) {
+                    window.location.href = data.url;
+                } else {
+                    alert('启动游戏失败: ' + (data.error || '未知错误'));
+                }
+            } catch (error) {
+                alert('网络错误，请重试');
+            } finally {
+                loader.classList.remove('active');
+            }
+        }
+        function showError(message) {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('gamesGrid').innerHTML = \`<div class="error">\${message}</div>\`;
+        }
+        document.getElementById('tabs').addEventListener('click', (e) => {
+            if (e.target.classList.contains('tab')) {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                e.target.classList.add('active');
+                currentType = e.target.dataset.type;
+                renderGames();
+            }
+        });
+        fetchGames();
+    </script>
+</body>
+</html>`;
+            return c.html(htmlContent);
           };
         }
       },

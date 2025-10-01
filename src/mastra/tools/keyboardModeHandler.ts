@@ -140,7 +140,7 @@ export async function handleKeyboardCallback(
       ? process.env.REPLIT_DEV_DOMAIN
       : `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
     
-    const gameListUrl = `${baseUrl}/games?userId=${telegramId}`;
+    const gameListUrl = `${baseUrl}/api/games/list?userId=${telegramId}`;
     
     logger?.info("🎮 [KeyboardHandler] 返回电子游戏列表URL", { gameListUrl });
     
