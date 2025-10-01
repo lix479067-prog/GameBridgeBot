@@ -62,24 +62,37 @@ export async function getGameTypeKeyboard(
       };
     }
 
-    const firstGameSlug = gameList[0]?.slug || "";
-
+    // 查找lobby游戏（游戏大厅入口）
+    const lobbyGame = gameList.find(game => game.gameCode === "lobby");
+    const gameToLaunch = lobbyGame || gameList[0]; // 如果没有lobby就用第一个游戏
+    
     logger?.info("✅ [KeyboardHandler] Game list fetched", {
       gameCount: gameList.length,
-      firstGameSlug,
+      hasLobby: !!lobbyGame,
+      selectedGame: gameToLaunch?.gameCode,
     });
+
+    if (!gameToLaunch) {
+      logger?.warn("⚠️ [KeyboardHandler] No games found for vendor");
+      return {
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+        message: "该供应商暂无游戏",
+      };
+    }
 
     const keyboard: KeyboardButton[][] = [
       [
         {
-          text: `🎮 开始${gameTypeName}游戏`,
-          callback_data: `launch_game_${firstVendor.vendorCode}_${firstGameSlug}`,
+          text: `🎮 进入${gameTypeName}大厅`,
+          callback_data: `launch_game_${firstVendor.vendorCode}_${gameToLaunch.gameCode}`,
         },
       ],
       [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
     ];
 
-    const message = `🎰 ${gameTypeName}游戏已准备好！\n共有 ${gameList.length} 款游戏可供体验`;
+    const message = lobbyGame 
+      ? `🎰 ${gameTypeName}游戏大厅已准备好！\n\n点击按钮进入大厅，里面有 ${gameList.length} 款游戏可供选择`
+      : `🎰 ${gameTypeName}游戏已准备好！\n共有 ${gameList.length} 款游戏可供体验`;
 
     return { keyboard, message };
   } catch (error) {
