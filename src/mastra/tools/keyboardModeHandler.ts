@@ -134,6 +134,25 @@ export async function handleKeyboardCallback(
     };
   }
 
+  if (callbackData === "electronic_games") {
+    // 使用Replit的HTTPS域名
+    const baseUrl = process.env.REPLIT_DEV_DOMAIN?.startsWith('https') 
+      ? process.env.REPLIT_DEV_DOMAIN
+      : `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co`;
+    
+    const gameListUrl = `${baseUrl}/games?userId=${telegramId}`;
+    
+    logger?.info("🎮 [KeyboardHandler] 返回电子游戏列表URL", { gameListUrl });
+    
+    return {
+      message: "🎮 电子游戏大厅已准备就绪！\n\n点击下方按钮进入游戏列表，选择您喜欢的游戏开始体验：",
+      keyboard: [
+        [{ text: "🎯 进入游戏大厅", url: gameListUrl }],
+        [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
+      ],
+    };
+  }
+
   if (callbackData === "switch_to_ai") {
     return {
       message:
