@@ -59,7 +59,7 @@ const processMessageStep = createStep({
       logger?.info("⌨️ [ProcessMessage] Handling keyboard callback", { callbackData });
       
       if (callbackData) {
-        const result = await handleKeyboardCallback(callbackData, logger);
+        const result = await handleKeyboardCallback(callbackData, telegramId, logger);
         
         // 如果需要切换到AI模式，更新用户模式
         if (result.shouldSwitchToAI) {

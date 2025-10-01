@@ -90,6 +90,7 @@ export async function getGameTypeKeyboard(
 
 export async function handleKeyboardCallback(
   callbackData: string,
+  telegramId: string,
   logger?: IMastraLogger
 ): Promise<{
   message: string;
@@ -123,11 +124,29 @@ export async function handleKeyboardCallback(
     };
   }
 
-  if (callbackData === "check_balance" || callbackData === "game_history") {
+  if (callbackData === "check_balance") {
+    try {
+      const userCode = `telegram_${telegramId}`;
+      logger?.info("💰 [KeyboardHandler] Checking balance", { userCode });
+
+      const balance = await ggxClient.getBalance(userCode, logger);
+
+      return {
+        message: `💰 当前余额\n\n账户余额：${balance} 积分\n\n您可以继续选择游戏进行体验`,
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+      };
+    } catch (error) {
+      logger?.error("❌ [KeyboardHandler] Failed to get balance", { error });
+      return {
+        message: "查询余额失败，您可能还没有创建游戏账户。\n\n请先选择一个游戏开始体验！",
+        keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+      };
+    }
+  }
+
+  if (callbackData === "game_history") {
     return {
-      message: `功能开发中，请使用AI模式获取${
-        callbackData === "check_balance" ? "余额" : "游戏历史"
-      }信息`,
+      message: "📜 游戏历史功能开发中，敬请期待！",
       keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
     };
   }
