@@ -11,7 +11,9 @@ import { getGameCategoryTool } from "../tools/getGameCategoryTool";
 import { switchModeTool } from "../tools/switchModeTool";
 import { handleKeyboardModeTool } from "../tools/handleKeyboardMode";
 
-const openai = createOpenAI();
+const openai = createOpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
 
 export const gameBotAgent = new Agent({
   name: "游戏试玩机器人",
