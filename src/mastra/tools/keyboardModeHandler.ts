@@ -13,6 +13,7 @@ export async function getMainMenuKeyboard(): Promise<KeyboardButton[][]> {
     [{ text: "👤 真人视讯", callback_data: "game_type_1" }],
     [{ text: "🎮 电子游戏", callback_data: "electronic_games" }],
     [{ text: "💰 查看余额", callback_data: "check_balance" }],
+    [{ text: "💸 提现", callback_data: "withdraw" }],
     [{ text: "🤖 切换AI对话模式", callback_data: "switch_to_ai" }],
   ];
 }
@@ -135,19 +136,12 @@ export async function handleKeyboardCallback(
   }
 
   if (callbackData === "electronic_games") {
-    let baseUrl = process.env.GAME_PROXY_URL || 'http://localhost:5000';
-    // 确保使用 HTTPS 协议（Telegram要求）
-    if (baseUrl.startsWith('http://') && !baseUrl.includes('localhost')) {
-      baseUrl = baseUrl.replace('http://', 'https://');
-    }
-    const gameListUrl = `${baseUrl}/api/games/list?userId=${telegramId}`;
-    
-    logger?.info("🎮 [KeyboardHandler] 返回电子游戏列表URL", { gameListUrl });
+    logger?.info("🎮 [KeyboardHandler] 电子游戏提示 - 建议使用AI模式");
     
     return {
-      message: "🎮 电子游戏大厅已准备就绪！\n\n点击下方按钮进入游戏列表，选择您喜欢的游戏开始体验：",
+      message: "🎮 电子游戏有超多选择！\n\n由于没有做外部访问前端界面，电子游戏有1900+款游戏可玩！\n\n💡 建议切换到AI对话模式，告诉我你想玩什么类型的游戏，我会帮你找到最合适的！\n\n比如你可以说：\n• 我想玩老虎机\n• 有什么推荐的电子游戏\n• 来个刺激的游戏",
       keyboard: [
-        [{ text: "🎯 进入游戏大厅", url: gameListUrl }],
+        [{ text: "🤖 切换AI对话模式", callback_data: "switch_to_ai" }],
         [{ text: "🔙 返回主菜单", callback_data: "main_menu" }],
       ],
     };
@@ -179,6 +173,15 @@ export async function handleKeyboardCallback(
         keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
       };
     }
+  }
+
+  if (callbackData === "withdraw") {
+    logger?.info("💸 [KeyboardHandler] Withdraw request (humorous rejection)");
+    
+    return {
+      message: "💸 提现？\n\n哈哈哈哈哈...想屁吃呢？还想提现？\n\n这是试玩账户，我们送的500积分已经够意思了！\n\n💡 好好玩游戏吧，别想着薅羊毛～ 😏",
+      keyboard: [[{ text: "🔙 返回主菜单", callback_data: "main_menu" }]],
+    };
   }
 
   if (callbackData === "game_history") {
