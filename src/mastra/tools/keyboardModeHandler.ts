@@ -135,7 +135,11 @@ export async function handleKeyboardCallback(
   }
 
   if (callbackData === "electronic_games") {
-    const baseUrl = process.env.GAME_PROXY_URL || 'http://localhost:5000';
+    let baseUrl = process.env.GAME_PROXY_URL || 'http://localhost:5000';
+    // 确保使用 HTTPS 协议（Telegram要求）
+    if (baseUrl.startsWith('http://') && !baseUrl.includes('localhost')) {
+      baseUrl = baseUrl.replace('http://', 'https://');
+    }
     const gameListUrl = `${baseUrl}/api/games/list?userId=${telegramId}`;
     
     logger?.info("🎮 [KeyboardHandler] 返回电子游戏列表URL", { gameListUrl });
