@@ -45,32 +45,41 @@ const processMessageStep = createStep({
       threadId,
     });
 
-    const { object, text } = await gameBotAgent.generate(
+    const { text } = await gameBotAgent.generate(
       [{ role: "user", content: message }],
       {
         resourceId: "bot",
         threadId,
         maxSteps: 5,
-        experimental_output: responseSchema,
       }
     );
 
-    if (!object) {
-      logger?.warn("⚠️ [ProcessMessage] No structured output, using text fallback");
-      return {
-        response: text || "抱歉，处理失败",
-        chatId,
-      };
-    }
-
     logger?.info("✅ [ProcessMessage] Agent response received", {
-      responseLength: object.text?.length || 0,
-      hasKeyboard: !!object.keyboard,
+      textLength: text?.length || 0,
     });
 
+    // 尝试解析JSON响应
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        logger?.info("📦 [ProcessMessage] Parsed JSON response", {
+          hasText: !!parsed.text,
+          hasKeyboard: !!parsed.keyboard,
+        });
+        return {
+          response: parsed.text || text,
+          keyboard: parsed.keyboard,
+          chatId,
+        };
+      }
+    } catch (error) {
+      logger?.warn("⚠️ [ProcessMessage] Failed to parse JSON, using raw text");
+    }
+
+    // 如果解析失败，返回原始文本
     return {
-      response: object.text || text || "抱歉，处理失败",
-      keyboard: object.keyboard,
+      response: text || "抱歉，处理失败",
       chatId,
     };
   },
