@@ -31,12 +31,16 @@ export const getGameListTool = createTool({
     ),
     count: z.number(),
   }),
-  execute: async ({ context: { vendorCode, language }, mastra }) => {
+  execute: async ({ context: { vendorCode, language, limit }, mastra }) => {
     const logger = mastra?.getLogger();
+    
+    // 限制最大数量为20
+    const maxLimit = Math.min(limit || 10, 20);
     
     logger?.info("🔧 [GetGameList] 开始获取游戏列表", {
       vendorCode,
       language,
+      limit: maxLimit,
     });
 
     try {
@@ -44,6 +48,7 @@ export const getGameListTool = createTool({
 
       const simplifiedGames = games
         .filter((game) => !game.underMaintenance)
+        .slice(0, maxLimit) // 只返回前N款游戏
         .map((game) => ({
           gameCode: game.gameCode,
           gameName: game.gameName,
@@ -51,13 +56,16 @@ export const getGameListTool = createTool({
           provider: game.provider,
         }));
 
+      const totalGames = games.filter((game) => !game.underMaintenance).length;
+
       logger?.info("✅ [GetGameList] 游戏列表获取成功", {
-        count: simplifiedGames.length,
+        returned: simplifiedGames.length,
+        total: totalGames,
       });
 
       return {
         games: simplifiedGames,
-        count: simplifiedGames.length,
+        count: totalGames, // 返回总数，让AI知道还有更多游戏
       };
     } catch (error) {
       logger?.error("❌ [GetGameList] 获取游戏列表失败", { error });
