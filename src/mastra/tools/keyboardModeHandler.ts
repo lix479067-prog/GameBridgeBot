@@ -12,6 +12,7 @@ export async function getMainMenuKeyboard(): Promise<KeyboardButton[][]> {
     [{ text: "🎰 老虎机游戏", callback_data: "game_type_2" }],
     [{ text: "👤 真人娱乐", callback_data: "game_type_1" }],
     [{ text: "🎮 迷你游戏", callback_data: "game_type_3" }],
+    [{ text: "🎯 其他游戏", callback_data: "game_type_4" }],
     [{ text: "💰 查看余额", callback_data: "check_balance" }],
     [{ text: "📜 游戏历史", callback_data: "game_history" }],
     [{ text: "🤖 切换AI对话模式", callback_data: "switch_to_ai" }],
@@ -45,7 +46,9 @@ export async function getGameTypeKeyboard(
         ? "真人娱乐"
         : gameType === 2
         ? "老虎机"
-        : "迷你游戏";
+        : gameType === 3
+        ? "迷你游戏"
+        : "其他";
 
     const firstVendor = filteredVendors[0];
     const gameList = await ggxClient.getGameList(
